@@ -12,7 +12,7 @@ import androidx.core.content.edit
 enum class Currency(val symbol: String, val label: String, val perEuro: Double) {
     EUR("€", "Euro", 1.0),
     USD("$", "US dollar", 1.08),
-    GBP("£", "Pound", 0.85),
+    GBP("£", "Pound", 0.85)
 }
 
 val LocalCurrency = compositionLocalOf { Currency.EUR }
@@ -53,29 +53,38 @@ class Store(context: Context) {
     var got by mutableStateOf(sp.getStringSet("got", emptySet())!!.toSet())
         private set
 
+    var theme by mutableStateOf(sp.getInt("theme", 0)) // 0 system, 1 light, 2 dark
+        private set
+    var introDone by mutableStateOf(sp.getBoolean("intro", false))
+        private set
+
+    fun updateTheme(t: Int) { theme = t; sp.edit { putInt("theme", t) } }
+    fun finishIntro() { introDone = true; sp.edit { putBoolean("intro", true) } }
+    fun replayIntro() { introDone = false; sp.edit { putBoolean("intro", false) } }
+
     fun updateRegion(r: Region) { region = r; sp.edit { putString("region", r.name) } }
     fun updateCurrency(c: Currency) { currency = c; sp.edit { putString("currency", c.name) } }
-    fun updateOverseas(v: Boolean) { overseas = v; sp.edit { putBoolean("overseas", v) } }
+    fun updateOverseas(v: Boolean) { overseas = v; sp.edit().putBoolean("overseas", v).apply() }
 
     fun toggleFavourite(id: String) {
         favourites = if (id in favourites) favourites - id else favourites + id
-        sp.edit { putStringSet("favs", favourites) }
+        sp.edit().putStringSet("favs", favourites).apply()
     }
 
     fun toggleBasket(key: String) {
         basket = if (key in basket) basket - key else basket + key
         got = got.intersect(basket)
-        sp.edit { putStringSet("basket", basket).putStringSet("got", got) }
+        sp.edit().putStringSet("basket", basket).putStringSet("got", got).apply()
     }
 
     fun toggleGot(key: String) {
         got = if (key in got) got - key else got + key
-        sp.edit { putStringSet("got", got) }
+        sp.edit().putStringSet("got", got).apply()
     }
 
     fun clearGot() {
         basket = basket - got
         got = emptySet()
-        sp.edit { putStringSet("basket", basket).putStringSet("got", got) }
+        sp.edit().putStringSet("basket", basket).putStringSet("got", got).apply()
     }
 }

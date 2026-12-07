@@ -1,20 +1,25 @@
 package com.example.miniaturecompanion
 
+import android.annotation.SuppressLint
 import android.net.Uri
-import androidx.core.net.toUri
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -33,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 
 private val OK = Color(0xFF1F7A45)
 private val WARN = Color(0xFF9A5B00)
@@ -49,10 +55,20 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val context = LocalContext.current
     val store = remember { Store(context) }
-    val scheme = if (isSystemInDarkTheme())
-        darkColorScheme(primary = Color(0xFF86A2F7))
-    else
-        lightColorScheme(primary = Color(0xFF2B4FB8))
+    val dark = when (store.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+    val scheme = if (dark) darkColorScheme(
+        primary = Color(0xFF8EA8FF), onPrimary = Color(0xFF0B1020),
+        background = Color(0xFF0F1512), onBackground = Color(0xFFE6EFE9),
+        surface = Color(0xFF18211C), onSurface = Color(0xFFE6EFE9),
+        onSurfaceVariant = Color(0xFFA3B5AA), outlineVariant = Color(0xFF2E3F35),
+        secondaryContainer = Color(0xFF24352C), onSecondaryContainer = Color(0xFFE6EFE9)
+    ) else lightColorScheme(
+        primary = Color(0xFF2B4FB8), onPrimary = Color.White,
+        background = Color(0xFFF1F4F0), onBackground = Color(0xFF14231C),
+        surface = Color.White, onSurface = Color(0xFF14231C),
+        onSurfaceVariant = Color(0xFF55675D), outlineVariant = Color(0xFFD2DCD5),
+        secondaryContainer = Color(0xFFDDE8E1), onSecondaryContainer = Color(0xFF14231C)
+    )
 
     MaterialTheme(colorScheme = scheme) {
         CompositionLocalProvider(LocalCurrency provides store.currency) {
@@ -60,14 +76,16 @@ fun App() {
             var tab by rememberSaveable { mutableIntStateOf(0) }
             var openId by rememberSaveable { mutableStateOf<String?>(null) }
             var detailTab by rememberSaveable { mutableIntStateOf(0) }
+            var video by rememberSaveable { mutableStateOf<String?>(null) }
             val fb = remember { mutableStateMapOf<String, String>() }
             val open = MODELS.find { it.id == openId }
 
             BackHandler(enabled = open != null) { openId = null }
+            if (!store.introDone) Intro(store)
 
             Scaffold(
                 bottomBar = {
-                    if (open == null) NavigationBar {
+                    if (open == null && video == null) NavigationBar {
                         NavigationBarItem(
                             selected = tab == 0, onClick = { tab = 0 },
                             icon = { Icon(Icons.Filled.Home, contentDescription = null) },
@@ -94,7 +112,8 @@ fun App() {
             ) { pad ->
                 Box(Modifier.padding(pad).fillMaxSize()) {
                     when {
-                        open != null -> DetailScreen(open, detailTab, { detailTab = it }, store, fb, { openId = null })
+                        video != null -> VideoScreen(video ?: "") { video = null }
+                        open != null -> DetailScreen(open, detailTab, { detailTab = it }, store, fb, { openId = null }, { video = it })
                         tab == 0 -> ModelsScreen(store) { openId = it.id; detailTab = 0 }
                         tab == 1 -> FavouritesScreen(store) { openId = it.id; detailTab = 0 }
                         else -> BasketScreen(store)
@@ -110,7 +129,7 @@ fun App() {
 @Composable
 fun ModelCard(m: Model, store: Store, onOpen: (Model) -> Unit) {
     val fav = m.id in store.favourites
-    Card(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -134,19 +153,25 @@ fun ModelCard(m: Model, store: Store, onOpen: (Model) -> Unit) {
 
 @Composable
 fun SettingsCard(store: Store) {
-    Card(Modifier.fillMaxWidth()) {
+    Panel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Text("Where you shop", fontWeight = FontWeight.Bold)
             Text("Country", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in Region.entries) {
+                Region.entries.forEach { r ->
                     FilterChip(selected = store.region == r, onClick = { store.updateRegion(r) }, label = { Text(r.label) })
                 }
             }
             Text("Currency", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (c in Currency.entries) {
+                Currency.entries.forEach { c ->
                     FilterChip(selected = store.currency == c, onClick = { store.updateCurrency(c) }, label = { Text("${c.symbol} ${c.label}") })
+                }
+            }
+            Text("Theme", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("System", "Light", "Dark").forEachIndexed { i, label ->
+                    FilterChip(selected = store.theme == i, onClick = { store.updateTheme(i) }, label = { Text(label) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,6 +179,7 @@ fun SettingsCard(store: Store) {
                 Spacer(Modifier.width(8.dp))
                 Text("Include overseas shops")
             }
+            TextButton(onClick = { store.replayIntro() }) { Text("Replay the intro") }
         }
     }
 }
@@ -212,9 +238,10 @@ fun BasketScreen(store: Store) {
         } else {
             items(rows, key = { it.first }) { (key, p) ->
                 val done = key in store.got
-                Card(Modifier.fillMaxWidth()) {
+                Panel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = done, onCheckedChange = { store.toggleGot(key) })
+                        p.color?.let { Swatch(it); Spacer(Modifier.width(8.dp)) }
                         Column(Modifier.weight(1f).alpha(if (done) 0.5f else 1f)) {
                             Text(p.name, fontWeight = FontWeight.Bold)
                             Text(p.brand.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,7 +254,7 @@ fun BasketScreen(store: Store) {
                 }
             }
             item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Panel(Modifier.fillMaxWidth(), tint = true) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Still to buy: ${money(toBuy.sumOf { it.second.price })}", fontWeight = FontWeight.Bold)
                         Text("${store.got.size} of ${rows.size} items ticked off")
@@ -248,18 +275,18 @@ fun BasketScreen(store: Store) {
 @Composable
 fun DetailScreen(
     model: Model, tab: Int, onTab: (Int) -> Unit, store: Store,
-    fb: SnapshotStateMap<String, String>, onBack: () -> Unit
+    fb: SnapshotStateMap<String, String>, onBack: () -> Unit, onVideo: (String) -> Unit
 ) {
-    val context = LocalContext.current
+    var schemeIdx by rememberSaveable(model.id) { mutableIntStateOf(0) }
     val region = store.region
     val overseas = store.overseas
     val parts = Recommender.rank(model.parts, region, overseas)
-    val paints = Recommender.rank(model.paints, region, overseas)
+    val paints = Recommender.rank(model.schemes[schemeIdx].paints, region, overseas)
     val tools = Recommender.rank(Recommender.toolsFor(model), region, overseas)
     val brushes = Recommender.rank(BRUSHES, region, overseas)
     val hidden = when (tab) {
         0 -> model.parts.size - parts.size
-        1 -> model.paints.count { p -> p.alt != null && !Recommender.visible(p.alt.brand, region, overseas) }
+        1 -> model.schemes[schemeIdx].paints.count { p -> p.alt != null && !Recommender.visible(p.alt.brand, region, overseas) }
         2 -> (TOOLS.size - tools.size) + (BRUSHES.size - brushes.size)
         else -> 0
     }
@@ -267,12 +294,12 @@ fun DetailScreen(
 
     LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Card(Modifier.fillMaxWidth()) {
+            Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(model.name, fontWeight = FontWeight.Bold)
-                            Text("Planned look: ${model.scheme}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Planned look: ${model.schemes[schemeIdx].name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { store.toggleFavourite(model.id) }) {
                             Icon(
@@ -301,15 +328,25 @@ fun DetailScreen(
                 }
                 items(parts, key = { productKey(it) }) { p -> ProductCard(p, store, fb) }
             }
-            1 -> items(paints, key = { productKey(it) }) { p ->
-                ProductCard(p, store, fb) {
-                    val a = p.alt
-                    if (a != null && Recommender.visible(a.brand, region, overseas)) {
-                        val ship = if (Recommender.isLocal(a.brand, region)) "" else " (+${money(SHIPPING)} shipping)"
-                        Text(
-                            "Value option: ${a.brand.label}, ${a.name} ${money(a.price)}, saves ${money(p.price - a.price)}$ship",
-                            Modifier.padding(top = 8.dp)
-                        )
+            1 -> {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        model.schemes.forEachIndexed { i, sc ->
+                            FilterChip(selected = schemeIdx == i, onClick = { schemeIdx = i }, label = { Text(sc.name) })
+                        }
+                    }
+                }
+                items(paints, key = { productKey(it) }) { p ->
+                    ProductCard(p, store, fb) {
+                        val a = p.alt
+                        if (a != null && Recommender.visible(a.brand, region, overseas)) {
+                            val ship = if (Recommender.isLocal(a.brand, region)) "" else " (+${money(SHIPPING)} shipping)"
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Swatch(a.color)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Value option: ${a.brand.label}, ${a.name} ${money(a.price)}, saves ${money(p.price - a.price)}$ship")
+                            }
+                        }
                     }
                 }
             }
@@ -321,20 +358,17 @@ fun DetailScreen(
             }
             else -> {
                 items(model.tutorials, key = { it.title }) { t ->
-                    Card(Modifier.fillMaxWidth()) {
+                    Panel(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(t.title, fontWeight = FontWeight.Bold)
                             Text("Video, about ${t.length}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(10.dp))
-                            Button(onClick = {
-                                CustomTabsIntent.Builder().build()
-                                    .launchUrl(context, "https://www.youtube.com/results?search_query=${Uri.encode(t.query)}".toUri())
-                            }) { Text("Find on YouTube") }
+                            Button(onClick = { onVideo("https://m.youtube.com/results?search_query=" + Uri.encode(t.query)) }) { Text("Watch in the app") }
                             FeedbackRow("${model.id}-v-${t.title}", fb)
                         }
                     }
                 }
-                item { Text("In the full app these would be specific videos chosen for this model. Here each button opens a YouTube search.", style = MaterialTheme.typography.bodySmall) }
+                item { Text("In the full app these would be specific videos chosen for this model. Here each button opens a YouTube search inside the app.", style = MaterialTheme.typography.bodySmall) }
             }
         }
         if (hidden > 0) item {
@@ -346,7 +380,7 @@ fun DetailScreen(
 
 @Composable
 fun InfoCard(title: String, body: String) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    Panel(Modifier.fillMaxWidth(), tint = true) {
         Column(Modifier.padding(14.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             Text(body)
@@ -363,9 +397,10 @@ fun ProductCard(
     val score = Recommender.match(p)
     val color = if (score >= 70) OK else WARN
     val inBasket = key in store.basket
-    Card(Modifier.fillMaxWidth().alpha(if (fb[key] == "down") 0.45f else 1f)) {
+    Panel(Modifier.fillMaxWidth().alpha(if (fb[key] == "down") 0.45f else 1f)) {
         Column(Modifier.padding(14.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (p.color != null) { Swatch(p.color); Spacer(Modifier.width(10.dp)) }
                 Text(p.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
                 Text(money(p.price), fontWeight = FontWeight.Bold)
             }
@@ -407,4 +442,77 @@ fun FeedbackRow(key: String, fb: SnapshotStateMap<String, String>) {
 fun FeedbackButton(label: String, selected: Boolean, onClick: () -> Unit) {
     if (selected) Button(onClick = onClick) { Text(label) }
     else OutlinedButton(onClick = onClick) { Text(label) }
+}
+
+// ---------- Shared pieces ----------
+
+@Composable
+fun Panel(modifier: Modifier = Modifier, tint: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (tint) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        ),
+        border = if (tint) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        content = content
+    )
+}
+
+/** A small circle showing a paint's colour. */
+@Composable
+fun Swatch(color: Long) {
+    Box(
+        Modifier.size(22.dp).clip(CircleShape).background(Color(color))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+    )
+}
+
+/** Plays tutorial videos inside the app using a WebView (needs the INTERNET permission). */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun VideoScreen(url: String, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Tutorial videos", fontWeight = FontWeight.Bold)
+            Button(onClick = onClose) { Text("Close") }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    loadUrl(url)
+                }
+            }
+        )
+    }
+}
+
+/** First-run walkthrough: how the app works and the basic hobby terms. */
+@Composable
+fun Intro(store: Store) {
+    val steps = listOf(
+        "Welcome to Mini Companion" to "Pick a miniature and the app suggests parts, paints, tools and tutorials for it. Every suggestion has a match score and a short reason.",
+        "Hobby words you will see" to "Base coat: the first solid colour.\nShade or wash: thin dark paint that settles into recesses.\nHighlight: lighter paint on edges.\nConversion: changing a kit with third-party parts.\nSprue: the frame the plastic parts come on.",
+        "Make it yours" to "Choose your country and currency to see paints sold near you. Heart models to find them again, and add items to the basket to build your shopping checklist."
+    )
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    val last = step == steps.lastIndex
+    AlertDialog(
+        onDismissRequest = { store.finishIntro() },
+        title = { Text(steps[step].first) },
+        text = { Text(steps[step].second) },
+        confirmButton = {
+            Button(onClick = { if (last) { store.finishIntro(); step = 0 } else step++ }) { Text(if (last) "Start" else "Next") }
+        },
+        dismissButton = { TextButton(onClick = { store.finishIntro(); step = 0 }) { Text("Skip") } }
+    )
 }
