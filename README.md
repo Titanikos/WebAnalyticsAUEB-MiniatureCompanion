@@ -1,15 +1,19 @@
 # Mini Companion
 
+An Android app mockup for miniature painters and builders. The user picks a model (for example, a Space Marines Intercessors kit), and the app recommends third-party parts, paints, tools and brushes, and painting tutorials for that model, filtered by what is sold in the user's country.
+
+**Status:** HW 1, interactive mockup. The screens are clickable and behave like the real app, but all data is hardcoded sample data and nothing connects to a backend, shops or YouTube.
+
 ## The idea
 
 Building and painting miniatures involves choosing among many products from different companies, and the information is scattered across forums, shop sites and videos. A hobbyist often has to work out by hand:
 
-- which third-party conversion parts actually fit a kit.
-- which paints achieve a given look, and which cheaper brands can replace the expensive ones.
-- which of those paints are sold in their country, and whether it is worth ordering from overseas.
+- which third-party conversion parts actually fit a kit,
+- which paints achieve a given look, and which cheaper brands can replace the expensive ones,
+- which of those paints are sold in their country, and whether it is worth ordering from overseas,
 - which tutorials show how to paint the model they are working on.
 
-Miniature Companion puts those answers in one place, starting from the model.
+Mini Companion puts those answers in one place, starting from the model.
 
 ### What makes it different
 
@@ -43,41 +47,65 @@ In the mockup the three inputs are made-up numbers in `Data.kt`. In a real versi
 
 ## Screens
 
-1. **Models:** browse by company (Games Workshop, Warlord Games) and choose a model. A short hint explains the three steps for a first-time user.
-2. **My recommendations:** for the chosen model, with a region selector and an overseas toggle:
+1. **Models tab:** browse by company (Games Workshop, Warlord Games), heart the models you like, and set where you shop: country, currency (euro, dollar, pound), overseas shops on or off, and theme (system, light, dark).
+2. **Model screen** (tap "Get recommendations"), with four tabs:
    - **Parts:** third-party bits (Kromlech, Archie's Forge), with match scores and warnings.
-   - **Paints:** Games Workshop paints plus cheaper alternatives (Vallejo, Army Painter, AK Interactive, Pro Acryl) and the savings.
+   - **Paints:** choose a colour scheme (two per model). Each paint has a colour circle, a Games Workshop option and a cheaper alternative from another brand, with the saving.
    - **Tools and brushes:** Games Workshop, Army Painter, Green Stuff World.
-   - **Tutorials:** Open a YouTube search, in the YouTube app if it is installed (otherwise in the browser). The system Back gesture returns to Mini Companion.
+   - **Tutorials:** open a YouTube search inside the app.
+   Every item has "Add to basket" and "Useful? Yes / Not for me" buttons.
+3. **Favourites tab:** the models you hearted.
+4. **Basket tab:** your hobby shopping checklist. Tick items off, see what is still to buy, and clear what you have.
+5. **First-run intro:** a short walkthrough of how the app works and the basic hobby terms. It can be replayed from the settings card.
+
+Country, currency, theme, favourites and the basket are saved on the device.
+
+<!-- Add screenshots to MiniatureCompanion/screenshots/ and uncomment:
+![Models screen](MiniatureCompanion/screenshots/models.png)
+![Paints screen](MiniatureCompanion/screenshots/paints.png)
+-->
 
 ## Run it
 
 Requirements: Android Studio (built with Rabbit 2), Kotlin, Jetpack Compose, minimum SDK 26.
 
-1. Clone the repo and open it in Android Studio.
-2. Let Gradle sync finish.
-3. Select an emulator (for example a Pixel) or a connected Android phone and press Run.
+1. Clone the repo.
+2. In Android Studio, choose **Open** and select the `MiniatureCompanion` folder inside the repo (not the repo root).
+3. Let Gradle sync finish.
+4. Select an emulator (for example a Pixel) or a connected Android phone and press Run.
 
-The tutorial buttons need the YouTube app or a web browser on the device.
+The tutorial videos need an internet connection (the app declares the INTERNET permission).
 
 ## Project structure
 
 ```
-app/src/main/java/.../
-  MainActivity.kt   Compose UI: screens, cards, navigation
-  Data.kt           Sample data: models, products, brands, regions
-  Recommender.kt    Scoring, region filtering and ranking
-app/src/main/res/drawable/
-  ic_launcher_*.xml App icon
+README.md
+index.html                         browser preview of the mockup
+MiniatureCompanion/                the Android Studio project
+  app/src/main/java/.../
+    MainActivity.kt                Compose UI: tabs, screens, cards, intro, video
+    Data.kt                        Sample data: models, schemes, products, brands
+    Recommender.kt                 Scoring, region filtering and ranking
+    Store.kt                       Saved settings, favourites, basket, currency
+  app/src/main/res/drawable/
+    ic_launcher_*.xml              App icon
 ```
 
 ## Limitations of the mockup
 
-- All product names, prices, availability and scores are illustrative sample data and may not match real products.
-- Only four models and a handful of items per model are included.
-- The scoring inputs are hardcoded, not learned. Nothing is stored between sessions.
-- Feedback buttons are visual only.
-- Tutorial buttons open a YouTube search, not a chosen video, and leave the app. In the full app these would be specific videos, ideally played inside Mini Companion..
+- All product names, prices, availability and scores are illustrative sample data and may not match real products. Paint colour circles are approximate.
+- Only four models, two schemes per model and a handful of items per scheme are included.
+- The scoring inputs are hardcoded, not learned.
+- Exchange rates are fixed sample values, not live.
+- The "Useful?" buttons only change how an item looks and are not saved.
+- Tutorial buttons open a YouTube search inside the app, not a chosen video. In the full app these would be specific videos.
+
+## Possible next steps
+
+- Real product and compatibility data, with a backend.
+- A user profile (owned models, armies, budget) and learned recommendations.
+- Saved projects, shopping lists and a paint collection that stops recommending what the user already owns.
+- Evaluation of the recommender, for example how often users accept suggestions.
 
 ## AI use
 
