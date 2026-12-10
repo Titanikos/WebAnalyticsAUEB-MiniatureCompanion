@@ -1,4 +1,4 @@
-package com.example.miniaturecompanion
+package com.example.minicompanion
 
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -6,7 +6,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 
 /** Sample exchange rates from euros. A real app would fetch live rates. */
 enum class Currency(val symbol: String, val label: String, val perEuro: Double) {
@@ -28,7 +27,7 @@ fun productKey(p: Product) = p.brand.name + "|" + p.name
 
 /** Every product by key, so the basket can store just keys. */
 val PRODUCTS: Map<String, Product> by lazy {
-    val all = MODELS.flatMap { it.parts + it.paints } + TOOLS + BRUSHES
+    val all = MODELS.flatMap { it.parts + it.paints + it.primers } + TOOLS + BRUSHES
     all.associateBy { productKey(it) }
 }
 
@@ -58,12 +57,12 @@ class Store(context: Context) {
     var introDone by mutableStateOf(sp.getBoolean("intro", false))
         private set
 
-    fun updateTheme(t: Int) { theme = t; sp.edit { putInt("theme", t) } }
-    fun finishIntro() { introDone = true; sp.edit { putBoolean("intro", true) } }
-    fun replayIntro() { introDone = false; sp.edit { putBoolean("intro", false) } }
+    fun updateTheme(t: Int) { theme = t; sp.edit().putInt("theme", t).apply() }
+    fun finishIntro() { introDone = true; sp.edit().putBoolean("intro", true).apply() }
+    fun replayIntro() { introDone = false; sp.edit().putBoolean("intro", false).apply() }
 
-    fun updateRegion(r: Region) { region = r; sp.edit { putString("region", r.name) } }
-    fun updateCurrency(c: Currency) { currency = c; sp.edit { putString("currency", c.name) } }
+    fun updateRegion(r: Region) { region = r; sp.edit().putString("region", r.name).apply() }
+    fun updateCurrency(c: Currency) { currency = c; sp.edit().putString("currency", c.name).apply() }
     fun updateOverseas(v: Boolean) { overseas = v; sp.edit().putBoolean("overseas", v).apply() }
 
     fun toggleFavourite(id: String) {
