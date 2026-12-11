@@ -67,7 +67,7 @@ Country, currency, theme, favourites and the basket are saved on the device.
 
 ## Run it
 
-Requirements: Android Studio (built with Rabbit 2), Kotlin, Jetpack Compose, minimum SDK 26.
+Requirements: Android Studio (built with Rabbit 2), Kotlin, Jetpack Compose, minimum SDK 24.
 
 1. Clone the repo.
 2. In Android Studio, choose **Open** and select the `MiniatureCompanion` folder inside the repo (not the repo root).
